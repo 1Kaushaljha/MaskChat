@@ -52,3 +52,17 @@ test('messages cross API instances through the Redis adapter', { skip }, async (
     assert.equal(msg?.body, 'across instances');
   } finally { sa.close(); sb.close(); }
 });
+
+test('rate-limit counters are shared across instances through Redis', { skip }, async () => {
+  const { enableRedisRateLimits, closeRedisRateLimits, rateLimit } = await import('../ratelimit.js');
+  const { default: express } = await import('express');
+  assert.equal(await enableRedisRateLimits(), true);
+  const key = `t${Date.now()}`;
+  const make = () => { const a = express(); a.use(rateLimit({ name: 'shared-test', windowMs: 60_000, limit: 2, keyGenerator: () => key })); a.get('/', (_q, r) => r.send('ok')); return a; };
+  const first = make().listen(0); const second = make().listen(0);
+  const hit = async (s) => (await fetch(`http://127.0.0.1:${s.address().port}/`)).status;
+  try {
+    assert.equal(await hit(first), 200); assert.equal(await hit(second), 200);
+    assert.equal(await hit(first), 429, 'third request across both instances must be limited');
+  } finally { first.close(); second.close(); await closeRedisRateLimits(); }
+});

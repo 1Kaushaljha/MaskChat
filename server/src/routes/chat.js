@@ -58,6 +58,12 @@ export function registerChatRoutes(app, ctx) {
       res.status(201).json({ report: { id: String(report._id), status: report.status } });
     } catch (err) { next(err); }
   });
+  app.get('/api/v1/blocks', requireAuth, userLimiter, async (req, res, next) => {
+    try {
+      const blocks = await UserBlock.find({ blocker: req.user._id }).sort({ createdAt: -1 }).limit(200).populate({ path: 'blocked', select: 'alias' }).lean();
+      res.json({ blocks: blocks.filter((b) => b.blocked).map((b) => ({ userId: String(b.blocked._id), alias: b.blocked.alias, blockedAt: b.createdAt })) });
+    } catch (err) { next(err); }
+  });
   app.post('/api/v1/blocks/:userId', requireAuth, userLimiter, async (req, res, next) => {
     try {
       if (!/^[a-f\d]{24}$/i.test(req.params.userId)) return res.status(400).json({ error: 'Invalid user ID' });
@@ -68,7 +74,9 @@ export function registerChatRoutes(app, ctx) {
     } catch (err) { next(err); }
   });
   app.delete('/api/v1/blocks/:userId', requireAuth, userLimiter, async (req, res, next) => {
-    try { await UserBlock.deleteOne({ blocker: req.user._id, blocked: req.params.userId }); res.json({ ok: true }); }
+    try {
+      if (!/^[a-f\d]{24}$/i.test(req.params.userId)) return res.status(400).json({ error: 'Invalid user ID' });
+      await UserBlock.deleteOne({ blocker: req.user._id, blocked: req.params.userId }); res.json({ ok: true }); }
     catch (err) { next(err); }
   });
 

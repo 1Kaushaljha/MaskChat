@@ -8,6 +8,7 @@ import { purgeExpiredIdDocuments } from './retention.js';
 import { promoteBootstrapAdmin } from './bootstrap.js';
 import { incrementMetric } from './observability.js';
 import { logger, serializeError } from './logger.js';
+import { enableRedisRateLimits, closeRedisRateLimits } from './ratelimit.js';
 
 const app = createApp();
 const server = http.createServer(app);
@@ -18,6 +19,7 @@ async function start() {
   await mongoose.connect(config.MONGODB_URI, { serverSelectionTimeoutMS: 8000 });
   if (await attachRedisAdapter(io)) logger.info('socket_redis_adapter_enabled');
   else if (config.NODE_ENV === 'production') logger.warn('socket_single_instance_only', { hint: 'Set REDIS_URL before running more than one API instance.' });
+  if (await enableRedisRateLimits()) logger.info('ratelimit_redis_enabled');
   await promoteBootstrapAdmin();
   // The worker uses atomic claims, so extra instances are safe; set RUN_WORKER=false on API-only replicas to avoid wasted polling.
   if (config.RUN_WORKER) {
@@ -34,7 +36,7 @@ async function start() {
 async function shutdown(signal) {
   logger.info('shutting_down', { signal });
   io.close();
-  server.close(async () => { await closeRedisAdapter(io); await mongoose.disconnect(); process.exit(0); });
+  server.close(async () => { await closeRedisAdapter(io); await closeRedisRateLimits(); await mongoose.disconnect(); process.exit(0); });
   setTimeout(() => process.exit(1), 10000).unref();
 }
 process.on('SIGTERM', () => shutdown('SIGTERM'));

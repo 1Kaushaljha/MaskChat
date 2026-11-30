@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from './ratelimit.js';
 
 import { User } from './models.js';
 import { config } from './config.js';
@@ -38,11 +38,11 @@ export function createApp() {
   const app = express();
   const userKey = (req) => (req.user ? `u:${req.user._id}` : req.ip);
   // These run after requireAuth, so key by account: shared campus NAT IPs must not throttle everyone together.
-  const aiLimiter = rateLimit({ windowMs: 60_000, limit: 8, standardHeaders: true, legacyHeaders: false, keyGenerator: userKey });
-  const forumWriteLimiter = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false, keyGenerator: userKey });
-  const userLimiter = rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false, keyGenerator: userKey });
-  const heavyWriteLimiter = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false, keyGenerator: userKey });
-  const idUploadLimiter = rateLimit({ windowMs: 60 * 60_000, limit: 5, standardHeaders: true, legacyHeaders: false });
+  const aiLimiter = rateLimit({ name: 'ai', windowMs: 60_000, limit: 8, standardHeaders: true, legacyHeaders: false, keyGenerator: userKey });
+  const forumWriteLimiter = rateLimit({ name: 'forum-write', windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false, keyGenerator: userKey });
+  const userLimiter = rateLimit({ name: 'user', windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false, keyGenerator: userKey });
+  const heavyWriteLimiter = rateLimit({ name: 'heavy-write', windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false, keyGenerator: userKey });
+  const idUploadLimiter = rateLimit({ name: 'id-upload', windowMs: 60 * 60_000, limit: 5, standardHeaders: true, legacyHeaders: false });
   app.disable('x-powered-by');
   // Behind Vercel/Render/Nginx req.ip is the proxy unless Express is told how many hops to trust.
   app.set('trust proxy', config.TRUST_PROXY);
@@ -73,7 +73,7 @@ export function createApp() {
     }
     next();
   });
-  const credentialLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: true, legacyHeaders: false });
+  const credentialLimiter = rateLimit({ name: 'credential', windowMs: 15 * 60_000, limit: 30, standardHeaders: true, legacyHeaders: false });
   for (const route of ['login', 'register', 'forgot-password', 'reset-password', 'change-password']) app.use(`/api/v1/auth/${route}`, credentialLimiter);
   app.get('/api/v1/health', (_req, res) => res.set('Cache-Control', 'no-store').json({ status: 'ok', service: 'maskchat-api', uptimeSeconds: Math.round(process.uptime()) }));
   app.get('/api/v1/ready', (_req, res) => { const ready = User.db.readyState === 1; res.set('Cache-Control', 'no-store').status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'not_ready', database: ready ? 'connected' : 'disconnected' }); });

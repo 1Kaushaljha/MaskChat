@@ -9,7 +9,7 @@
 1. Set `REDIS_URL` on every API instance (Socket.IO adapter). Without it the API warns `socket_single_instance_only`.
 2. Use sticky sessions at the load balancer for the websocket transport.
 3. Set `RUN_WORKER=false` on all but one or two replicas; the matching worker uses atomic claims so extra workers are safe, only wasteful.
-4. Rate limits are in-memory per instance; for strict global limits add a Redis store (not implemented).
+4. Rate limits automatically use Redis when `REDIS_URL` is set (shared across replicas) and fail open to per-instance memory if Redis is down.
 
 ## Incident playbooks
 - **Elevated 5xx**: check `/admin/ops/alerts`, find a failing `requestId` in logs, check MongoDB readiness first.
