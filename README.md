@@ -1,147 +1,186 @@
-# MaskChat — MERN
+<div align="center">
 
-> **Privacy-first peer mentorship for verified campus communities.**
+# 🎭 MaskChat
 
-MaskChat connects students with approved senior mentors without exposing their identities to each other. This MERN implementation provides institution-scoped matching, real-time conversations, mentor verification, moderation, community features, group sessions and an optional AI study assistant.
+**Privacy-first peer mentorship for verified campus communities.**
 
-## Core features
+Students get matched with approved senior mentors, and nobody has to reveal who they are.
 
-| Area | Implementation |
-|---|---|
-| Authentication | HttpOnly session cookies, password hashing, CSRF/origin protection |
-| Identity privacy | Stable anonymous display aliases and identity separation |
-| Mentor verification | Institutional ID upload, admin review, approval, suspension and revocation |
-| Matching | Institution/topic/availability matching plus persisted queue and ranked offers |
-| Mentoring | 1:1 sessions, group sessions, invitations, capacity and lifecycle controls |
-| Realtime | Authenticated Socket.IO rooms with membership checks |
-| Safety | Content checks, reports, blocks, moderation and audit events |
-| Community | Institution-scoped forum with posts, replies, votes and accepted answers |
-| AI | Optional server-side AI Study Assistant |
-| Operations | Health/readiness endpoints, bounded metrics and incident records |
+[![CI](https://github.com/aayush-as69/MaskChat-MERN/actions/workflows/ci.yml/badge.svg)](https://github.com/aayush-as69/MaskChat-MERN/actions/workflows/ci.yml)
+![Node](https://img.shields.io/badge/node-20%20%7C%2022-339933?logo=node.js&logoColor=white)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
+![Vite](https://img.shields.io/badge/Vite-5%2B-646CFF?logo=vite&logoColor=white)
+![Express](https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose%208-47A248?logo=mongodb&logoColor=white)
+![Socket.IO](https://img.shields.io/badge/Socket.IO-realtime-010101?logo=socket.io&logoColor=white)
 
-## Architecture
+[Quick start](#-quick-start) · [Features](#-features) · [Architecture](#-architecture) · [Security](#-security-model) · [Docs](#-documentation) · [Status](#-project-status)
 
-~~~text
-React + Vite
-      │
-      ├── REST ───────────────┐
-      └── Socket.IO ──────────┤
-                               ▼
-                         Express / Node
-                               │
-              ┌────────────────┼────────────────┐
-              ▼                ▼                ▼
-          Auth/RBAC         Matching         Moderation
-              │                │                │
-              └────────────────┼────────────────┘
-                               ▼
-                         MongoDB/Mongoose
-~~~
+</div>
 
-The backend is the security boundary. UI controls are not authorization controls.
+---
 
-## Project structure
+## ✨ Features
 
-~~~text
-client/       React 18 + Vite frontend
-server/       Express API, auth, matching, moderation and Socket.IO
-docs/         Architecture, security, testing and operations documentation
-scripts/      Seed, migration, backup and verification utilities
-deploy/       Deployment and reverse-proxy configuration
-~~~
+| | Area | What you get |
+|---|---|---|
+| 🔐 | **Authentication** | HttpOnly session cookies, password hashing, CSRF + origin protection, password reset, optional OIDC institutional sign-in |
+| 🎭 | **Identity privacy** | Stable anonymous aliases; contact details are blocked in chat, notes, forum and reports |
+| ✅ | **Mentor verification** | ID upload, institution-scoped review, approval, suspension and revocation |
+| 🤝 | **Matching** | Institution, topic, language and availability ranking with a persisted queue and one-at-a-time offers |
+| 🎓 | **Mentoring** | 1:1 sessions, group sessions, invitations, capacity limits, ratings that need a real two-sided conversation |
+| 💬 | **Realtime chat** | Authenticated Socket.IO rooms, membership re-checks on every send, live sockets dropped on logout, ban or password change |
+| 🛡️ | **Safety** | Report and block from the chat, moderator evidence view, audited bans, institution-scoped moderation |
+| 🗣️ | **Community** | Forum with posts, replies, votes and accepted answers |
+| 🤖 | **AI study assistant** | Optional server-side gateway; API keys never reach the browser |
+| 📈 | **Operations** | Health and readiness probes, JSON logs with request IDs, token-protected Prometheus metrics, incident records |
+| ♿ | **Accessibility** | Skip link, live message region, accessible dialogs, reduced-motion support |
 
-## Quick start
+## 🏗️ Architecture
 
-Requirements: Node.js 20+, npm 10+, and MongoDB locally or MongoDB Atlas.
+```mermaid
+flowchart LR
+  UI["React + Vite SPA<br/>(lazy-loaded pages)"] -->|REST| API
+  UI -->|Socket.IO| RT
+  subgraph Node["Express / Node"]
+    API["REST routes<br/>auth · mentoring · matching · forum · moderation"]
+    RT["Socket.IO server"]
+    W["Matching worker"]
+  end
+  API --> DB[("MongoDB")]
+  RT --> DB
+  W --> DB
+  RT <-.->|"optional adapter"| R[("Redis")]
+  API -.->|"OIDC"| IdP["Institution IdP"]
+```
 
-~~~bash
+```text
+client/            React 18 + Vite frontend (ui.jsx shared pieces, pages/ lazy-loaded)
+server/
+  src/routes/      REST route modules (auth, sso, mentoring, matchingQueue, groupSessions,
+                   chat, moderation, mentorApplications, forum, account, ops, ai)
+  src/helpers.js   shared serializers and query helpers
+  src/socket.js    Socket.IO auth, rooms, throttling, optional Redis adapter
+  src/integration/ tests that run against real MongoDB / Redis
+docs/              security, deployment, runbook, testing and audit notes
+```
+
+## 🚀 Quick start
+
+**Requirements:** Node.js 20+, npm 10+, and MongoDB (local or Atlas).
+
+```bash
+git clone https://github.com/aayush-as69/MaskChat-MERN.git
+cd MaskChat-MERN
 npm install
-~~~
 
-Copy server/.env.example to server/.env and client/.env.example to client/.env. Set MONGODB_URI in the server environment.
+cp server/.env.example server/.env      # set MONGODB_URI
+cp client/.env.example client/.env
 
-~~~bash
-npm run dev:server
-npm run dev:client
-~~~
+npm run dev                              # API on :4000, client on :5173
+```
 
-Open http://localhost:5173. The API normally runs on http://localhost:4000.
+Open <http://localhost:5173>.
 
-### Local demo
+Optional local seed data (development only, never deploy these credentials):
 
-~~~bash
+```bash
 npm run seed
-~~~
+```
 
-Seed credentials are for local development only and must never be deployed.
+### Useful commands
 
-## Public demo mode
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Run API and client together |
+| `npm test` | Server unit tests and client tests |
+| `npm run build` | Production client build |
+| `npm --workspace server run lint` | ESLint for the API |
+| `npm --workspace server run test:integration` | Real-database tests (needs `MONGO_TEST_URI`, plus `REDIS_URL` for the two-instance test) |
 
-DEMO_MODE can expose a controlled Try the demo flow. Demo accounts are isolated to Demo University and cannot perform sensitive actions such as mentor verification or ID uploads. Demo sessions are temporary and are invalidated when demo mode is disabled.
+### Key configuration
 
-## Security
+| Variable | Purpose |
+|---|---|
+| `MONGODB_URI` | Database connection (non-local in production) |
+| `COOKIE_SECRET` | Strong random secret for session signing |
+| `CLIENT_ORIGIN` | Allowed browser origin (HTTPS in production) |
+| `INSTITUTION_DOMAINS` | Approved institutional email domains |
+| `ADMIN_EMAIL` | Account promoted to platform admin on login |
+| `REDIS_URL` | Enables multi-instance Socket.IO |
+| `OIDC_*`, `SSO_INSTITUTION_MAP` | Institutional sign-in (see [SSO setup](docs/SSO_SETUP.md)) |
+| `SMTP_URL`, `MAIL_FROM` | Password-reset email |
+| `METRICS_TOKEN` | Bearer token for `/api/v1/metrics` |
+| `NOTIFICATION_RETENTION_DAYS`, `AUDIT_RETENTION_DAYS` | Data retention windows |
 
-- Server-side role and institution checks.
-- HttpOnly session cookies and bcrypt password hashing.
-- Origin validation and CSRF protection for state-changing browser requests.
-- Socket.IO membership checks before message delivery.
-- Mentor approval required before mentor capabilities become active.
-- Private storage is required for institutional ID images in production.
-- MongoDB Atlas should use least-privilege credentials and restricted network access.
-- Secrets must remain outside source control.
+The full list with defaults lives in `server/.env.example`.
 
-See docs/SECURITY_PRIVACY.md before deployment.
+## 🔒 Security model
 
-## Testing
+The backend is the security boundary; UI controls are never authorization.
 
-~~~bash
-npm test
-npm run build
-~~~
+- Server-side role and institution checks on every route, with tenant filters applied in MongoDB.
+- HttpOnly cookies, bcrypt hashing, constant-time login path, CSRF double-submit plus origin checks.
+- Token versioning: logout, password change or reset invalidates all sessions and live sockets.
+- Per-account rate limits, with stricter limits on credential endpoints and heavy writes.
+- Mentor privileges only after approval; institutional ID images stay in private storage and are served as sandboxed attachments.
+- Production start-up refuses unsafe configuration (weak secrets, non-HTTPS origin, dev auth enabled).
 
-The repository includes server unit/security regression tests and frontend build validation. Production readiness additionally requires dedicated database integration testing, Socket.IO end-to-end testing and final-host smoke testing.
+Read [docs/SECURITY_PRIVACY.md](docs/SECURITY_PRIVACY.md) before deploying.
 
-## Deployment
+## 🧪 Testing and CI
 
-~~~text
-Vercel / static frontend
-          │ HTTPS
-          ▼
-Persistent Node + Express host
-          │
-          ├── Socket.IO
-          └── MongoDB Atlas
-~~~
+GitHub Actions runs on Node 20 and 22 with MongoDB and Redis service containers:
 
-The backend must run on a host that supports persistent WebSocket connections. See docs/DEPLOYMENT.md for the complete configuration.
+lint → unit tests → integration tests (auth, tenancy, realtime, password reset, cross-instance Redis relay) → client build → Docker image build and smoke test.
 
-## Important limitations
+## ☁️ Deployment
 
-- Institutional SSO/OIDC is not connected to a real college identity provider.
-- Development registration is local-only; production requires trusted institutional verification.
-- The AI assistant depends on an external provider and is not a production safety system.
-- Distributed Socket.IO/Redis coordination is not configured.
-- Institutional ID storage requires production-grade private storage and retention controls.
-- Some moderation/report/block flows still need additional end-to-end validation.
-- Operational metrics are process-local unless an external metrics store is configured.
+```text
+Static frontend (Vercel, Netlify…)
+        │ HTTPS
+        ▼
+Persistent Node + Express host  ──  Socket.IO (+ Redis when scaling out)
+        │
+        ▼
+   MongoDB Atlas
+```
 
-## Documentation
+The API needs a host with persistent WebSocket support. A non-root `Dockerfile` and `docker-compose.prod.yml` are included. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) and [docs/RUNBOOK.md](docs/RUNBOOK.md).
 
-Start with docs/README.md.
+## 📚 Documentation
 
-- docs/FEATURE_PARITY_AUDIT.md — feature inventory
-- docs/MENTOR_VERIFICATION.md — mentor verification
-- docs/MATCHING_GROUPS_OPERATIONS.md — matching, groups and operations
-- docs/AI_INTEGRATION.md — AI assistant
-- docs/SECURITY_PRIVACY.md — security and privacy
-- docs/TESTING.md — test strategy
-- docs/DEPLOYMENT.md — deployment
-- docs/SSO_SETUP.md — institutional authentication
+| Doc | Topic |
+|---|---|
+| [docs/SECURITY_PRIVACY.md](docs/SECURITY_PRIVACY.md) | Security and privacy |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Deployment |
+| [docs/RUNBOOK.md](docs/RUNBOOK.md) | Operations, scaling, incidents, retention |
+| [docs/SSO_SETUP.md](docs/SSO_SETUP.md) | Institutional authentication |
+| [docs/MENTOR_VERIFICATION.md](docs/MENTOR_VERIFICATION.md) | Mentor verification |
+| [docs/MATCHING_GROUPS_OPERATIONS.md](docs/MATCHING_GROUPS_OPERATIONS.md) | Matching, groups, operations |
+| [docs/AI_INTEGRATION.md](docs/AI_INTEGRATION.md) | AI assistant |
+| [docs/TESTING.md](docs/TESTING.md) | Test strategy |
+| [docs/AUDIT_FIXES.md](docs/AUDIT_FIXES.md) | Audit remediation log |
 
-## Project status
+## ⚠️ Known limitations
 
-**Pilot-stage engineering project.** The repository demonstrates the product and its security boundaries; it does not claim institutional approval, legal compliance or a completed production identity-provider integration.
+- OIDC sign-in is implemented but has not been exercised against a real college identity provider.
+- Rate limits are in memory per instance.
+- The AI assistant depends on an external provider and is not a safety system.
+- Backups, ID-storage retention and restore drills are the operator's responsibility.
+- No load testing or real-user pilot data yet.
 
-## License
+## 🧭 Project status
 
-See LICENSE.
+**Pilot-stage engineering project.** It demonstrates the product and its security boundaries; it does not claim institutional approval, legal compliance or a completed production identity-provider integration.
+
+## 👥 Contributors
+
+<a href="https://github.com/aayush-as69"><img src="https://github.com/aayush-as69.png" width="64" alt="Aayush Singh" /></a>
+<a href="https://github.com/1Kaushaljha"><img src="https://github.com/1Kaushaljha.png" width="64" alt="Kaushal Jha" /></a>
+
+[Aayush Singh](https://github.com/aayush-as69) · [Kaushal Jha](https://github.com/1Kaushaljha)
+
+## 📄 License
+
+No license file has been added yet. Until one is, all rights are reserved by the authors.
